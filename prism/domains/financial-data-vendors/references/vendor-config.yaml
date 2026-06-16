@@ -1,0 +1,31 @@
+# 金融数据Vendor配置模板
+# 蒸馏自 TradingAgents default_config.py data_vendors 配置
+
+# ============================================================
+# 类别级默认vendor（所有工具使用此类别下的默认vendor）
+# ============================================================
+data_vendors:
+  core_stock_apis: yfinance           # 股票行情(OHLCV)
+  technical_indicators: yfinance      # 技术指标(MACD/RSI/Bollinger)
+  fundamental_data: yfinance          # 基本面(PE/EPS/revenue)
+  news_data: yfinance                 # 新闻(标题+情绪)
+  macro_data: fred                    # 宏观(GDP/CPI/利率) — 需FRED_API_KEY
+  prediction_markets: polymarket      # 预测市场 — 无需key
+
+# ============================================================
+# 工具级覆盖（优先级 > 类别级）
+# 格式: "主vendor,fallback1,fallback2"
+# ============================================================
+tool_vendors:
+  # 示例: 将get_stock_data的vendor改为alpha_vantage，失败时fallback到yfinance
+  # get_stock_data: "alpha_vantage,yfinance"
+  
+  # 示例: 将get_news改为alpha_vantage
+  # get_news: "alpha_vantage"
+
+# ============================================================
+# API Key环境变量映射
+# ============================================================
+api_keys:
+  ALPHA_VANTAGE_API_KEY: ""           # https://www.alphavantage.co/support/#api-key
+  FRED_API_KEY: ""                    # https://fred.stlouisfed.org/docs/api/api_key.html

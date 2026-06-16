@@ -1,10 +1,10 @@
 # Meta-Engine: Universal Cognitive Model Toolkit
 
-> **27 cognitive models · 53 scene combinations · Agent-agnostic · ~180KB knowledge base**
+> **28 cognitive models · 56 scene combinations · Agent-agnostic · ~200KB knowledge base**
 
 ## What Is This?
 
-Meta-Engine is a family of **27 deep cognitive models** distilled into structured, reusable markdown files. Each model provides a proven mental framework for reasoning about complex problems — from system architecture to strategic decisions, from debugging to personal growth.
+Meta-Engine is a family of **28 deep cognitive models** distilled into structured, reusable markdown files. Each model provides a proven mental framework for reasoning about complex problems — from system architecture to strategic decisions, from debugging to personal growth.
 
 Originally built as the "Xuan Master" (璇玑) skill family for Hermes Agent, Meta-Engine has been generalized to work across **any AI coding agent**: Claude Code, Codex, Cursor, OpenClaw, Hermes, and more.
 
@@ -12,9 +12,9 @@ Originally built as the "Xuan Master" (璇玑) skill family for Hermes Agent, Me
 
 The current canonical layer names are:
 
-- **Xuan Master**: the core meta-cognition layer and 27-model knowledge kernel
+- **Xuan Master**: the core meta-cognition layer and 28-model knowledge kernel
 - **Archon**: the enabler layer for calibration, orchestration, actions, and generation workflows such as document and PDF outputs
-- **Prism**: the specialist layer for routing and mapping work into deeper domain-specific execution
+- **Prism**: the specialist layer for routing and mapping work into deeper domain-specific execution (new: `domains/financial-data-vendors`)
 - **Init**: the initialization layer for prerequisite diagnosis, local metadata, host installation, and install verification
 
 In the current repository layout:
