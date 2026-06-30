@@ -102,7 +102,7 @@ cp -r cognition/ cognition-backup-$(date +%Y%m%d_%H%M)/
 git add -A && git commit -m "snapshot before [action]"
 ```
 
-批量编辑 3+ 个文件前必须备份。现场恢复（session DB）是最后手段，不是常规流程。
+批量编辑 3+ 个文件前必须备份（上方 git snapshot）。恢复以 Git 为准——先 commit/tag，再用 `full_audit.py` 校验完整性。
 
 #### 1. 统一目录命名
 ```sh
@@ -303,8 +303,8 @@ python3 scripts/full_audit.py --summary-only
 | **patch 返回 `?` 状态不可靠** | `patch()` 返回 `{'status': '?'}` 但实际修改成功 | 用 `read_file` 或 `grep` 验证 |
 | **批处理脚本提前 break/return** | 文件只写入了前半部分 | 写入后 assert 目标内容存在 |
 | **行号污染的源文件** | 文件开头是 `     1|---` 而非 `---` | 从 `read_file` 输出的带行号格式被直接写入文件所致。修复：`sed -i 's/\s*[0-9]\+\|//g' SKILL.md`，然后 `cat -A` 验证换行符存在 |
-| **无备份的批量编辑风险** | 27 个文件截断后只能从 session DB 恢复 | 每批量操作前 `cp -r cognition/ cognition-backup/` |
-| **session DB 有 14 天保留期** | 超过保留期的内容无法恢复 | 重要里程碑后立即 git commit + tag |
+| **无备份的批量编辑风险** | 批量编辑截断文件后难以恢复 | 每批量操作前 `git add -A && git commit -m "snapshot"` |
+| **无 git 快照的回退困难** | 误删/截断后没有可恢复版本 | 重要里程碑后立即 git commit + tag；restore 后用 `full_audit.py` 校验 |
 | **Git restore 丢失 Pi 改进** | P1/P2 的改进在 restore 后消失 | 每完成 Px 立即打 tag；restore 后用 full_audit.py 校验 |
 | **Pi 系列不连续** | v4.2.0 跳回到 v4.2.0-P1 时中间有 gap | 版本号用 v4.x.y 递增，Pi 改进用 git tag 记录 |
 
@@ -312,14 +312,27 @@ python3 scripts/full_audit.py --summary-only
 
 | 脚本/文件 | 用途 | 路径 |
 |-----------|------|------|
-| `recover_from_session.py` | 从 session JSONL 恢复截断文件 | `scripts/recover_from_session.py` |
-| `full_audit.py` | 全家族 27 模型自动化审计扫描 | `scripts/full_audit.py` |
+| `full_audit.py` | 全家族 28 模型自动化审计扫描（`--json` 输出机器可读结果） | `scripts/full_audit.py` |
 | `v3-audit-summary.md` | v3 交叉审计摘要 — 质量分层/修复工作流/结果 | `references/v3-audit-summary.md` |
 | `git-snapshot.py` | 快速 Git snapshot + 日期标记 | `~/.hermes/scripts/git-snapshot.py` |
 
-## Session 灾难恢复流程
+## 灾难恢复流程
 
-详见 `scripts/recover_from_session.py`。当 SKILL.md 被截断且无 git 备份时的最后手段。
+以 Git 为唯一可信恢复源（Hermes 专用的 session-DB 恢复脚本 `recover_from_session.py` 已移除——它在当前仓库布局下不可用）：
+
+1. 误删/截断 → `git restore <file>` 或 `git checkout <tag> -- <file>`
+2. 校验完整性 → `python3 scripts/full_audit.py`
+3. 丢失未提交改动 → 只能从最近的 `git commit` snapshot 恢复；养成每完成一处改进即 commit + tag 的习惯
+
+## Audit → Harness 反馈
+
+`full_audit.py --json` 输出机器可读的审计结果（逐模型指标 + P0–P3 优先级发现）。将其写入 `.aries_harness/references/reviews/` 即可被 self-evolution 层消费——把一次性的审计发现沉淀为持久规则，而不是停留在终端输出里：
+
+```sh
+python3 scripts/full_audit.py --json > .aries_harness/reviews/audit-$(date +%Y%m%d).json
+```
+
+语言契约（中文模型语料 / 英文运维文档，模型编号为跨语言锚点）见 [`docs/I18N.md`](../docs/I18N.md)。
 
 ## 版本记录
 

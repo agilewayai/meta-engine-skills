@@ -118,17 +118,20 @@ def _frontmatter_field(skill_file: Path, field_name: str) -> str | None:
 
 
 def _source_payload_version(repo_root: Path) -> str | None:
+    # Canonical source of the payload version is the 00-entry catalog frontmatter
+    # (`version` field) — it is bumped with the model corpus. AGENTS.md is a
+    # fallback only; the content-integrity test keeps the two in sync.
     return (
-        _payload_version_from_agents(repo_root / "AGENTS.md")
-        or _frontmatter_field(repo_root / "xuan-master" / "00-entry" / "SKILL.md", "version")
+        _frontmatter_field(repo_root / "xuan-master" / "00-entry" / "SKILL.md", "version")
+        or _payload_version_from_agents(repo_root / "AGENTS.md")
     )
 
 
 def _installed_payload_version(install_root: Path, manifest_payload_version: str | None) -> str | None:
     return (
         manifest_payload_version
-        or _payload_version_from_agents(install_root / "AGENTS.md")
         or _frontmatter_field(install_root / "xuan-master" / "00-entry" / "SKILL.md", "version")
+        or _payload_version_from_agents(install_root / "AGENTS.md")
     )
 
 
@@ -337,10 +340,19 @@ def _previous_installation(
 
 def _openclaw_skill_text(source_skill: Path, relative: str) -> str:
     expected_name = OPENCLAW_NATIVE_SKILL_NAMES[relative]
-    lines = source_skill.read_text(encoding="utf-8").splitlines()
+    raw = source_skill.read_text(encoding="utf-8")
+    lines = raw.splitlines()
+
+    # If the source skill has no frontmatter, the name-rewrite loop below would
+    # silently no-op and verification would later fail opaquely. Prepend a
+    # minimal frontmatter carrying the expected OpenClaw skill name instead.
+    if not lines or lines[0].strip() != "---":
+        body = raw if raw.endswith("\n") else raw + "\n"
+        return f"---\nname: {expected_name}\n---\n" + body
+
     patched: list[str] = []
     replaced_name = False
-    in_frontmatter = bool(lines and lines[0].strip() == "---")
+    in_frontmatter = True
 
     for index, line in enumerate(lines):
         stripped = line.strip()
@@ -479,6 +491,60 @@ def _symlink_path(source: Path, destination: Path) -> None:
     destination.symlink_to(source, target_is_directory=source.is_dir())
 
 
+def _prune_orphans(repo_root: Path, install_root: Path) -> list[str]:
+    """Remove top-level entries inside managed payload directories that no
+    longer exist in the source payload.
+
+    Without this, the copy strategy's ``dirs_exist_ok=True`` merge leaves stale
+    files behind across updates (e.g. a model directory removed upstream would
+    linger forever in the install). Only the top level of each directory-type
+    payload path is mirrored — that covers the realistic orphan cases (removed
+    model directories, removed top-level files) without risking deep deletes.
+    The manifest and any non-payload files are never touched.
+    """
+    pruned: list[str] = []
+    for relative in PAYLOAD_PATHS:
+        source = repo_root / relative
+        destination = install_root / relative
+        if not source.is_dir() or not destination.is_dir():
+            continue
+        for dest_entry in list(destination.iterdir()):
+            rel = dest_entry.relative_to(destination)
+            if (source / rel).exists():
+                continue
+            pruned.append(str(dest_entry.relative_to(install_root)))
+            if dest_entry.is_dir():
+                shutil.rmtree(dest_entry)
+            else:
+                dest_entry.unlink()
+    return pruned
+
+
+def _write_failed_manifest(repo_root: Path, plan: dict, install_root: Path, applied: list[dict], error: str) -> None:
+    """Best-effort failure marker so a half-installed payload is never mistaken
+    for a successful install. The caller already returns a ``failed`` status."""
+    manifest = {
+        "schema_version": 1,
+        "installed_at": utc_now(),
+        "source_repo": str(repo_root),
+        "adapter": plan.get("adapter"),
+        "display_name": plan.get("display_name"),
+        "strategy": plan.get("strategy"),
+        "payload_version": plan.get("payload_version"),
+        "install_root": str(install_root),
+        "install_mode": plan.get("install_mode", "install"),
+        "status": "failed",
+        "error": error,
+        "payload_paths": list(PAYLOAD_PATHS),
+        "applied_operations": applied,
+    }
+    manifest_path = install_root / "synapseos-install-manifest.json"
+    try:
+        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
 def apply_plan(repo_root: Path, plan: dict) -> dict:
     if plan.get("status") == "error":
         return {"status": "error", "message": plan.get("message", "install plan contains errors"), "plan": plan}
@@ -486,25 +552,46 @@ def apply_plan(repo_root: Path, plan: dict) -> dict:
     install_root = Path(plan["install_root"])
     install_root.mkdir(parents=True, exist_ok=True)
 
+    # On update, mirror managed payload dirs so files removed upstream do not
+    # linger as orphans. Fresh installs have nothing to prune.
+    pruned: list[str] = []
+    if plan.get("install_mode") == "update":
+        pruned = _prune_orphans(repo_root, install_root)
+
     applied: list[dict] = []
-    for operation in plan["operations"]:
-        action = operation["action"]
-        if action == "ensure_dir":
-            Path(operation["destination"]).mkdir(parents=True, exist_ok=True)
-            applied.append({**operation, "status": "applied"})
-        elif action in {"copy", "symlink"}:
-            source = Path(operation["source"])
-            destination = Path(operation["destination"])
-            if action == "copy":
-                _copy_path(source, destination)
-            else:
-                _symlink_path(source, destination)
-            applied.append({**operation, "status": "applied"})
-        elif action == "copy_openclaw_skill":
-            source = Path(operation["source"])
-            destination = Path(operation["destination"])
-            _copy_openclaw_native_skill(source, destination)
-            applied.append({**operation, "status": "applied"})
+    try:
+        for operation in plan["operations"]:
+            action = operation["action"]
+            if action == "ensure_dir":
+                Path(operation["destination"]).mkdir(parents=True, exist_ok=True)
+                applied.append({**operation, "status": "applied"})
+            elif action in {"copy", "symlink"}:
+                source = Path(operation["source"])
+                destination = Path(operation["destination"])
+                if action == "copy":
+                    _copy_path(source, destination)
+                else:
+                    _symlink_path(source, destination)
+                applied.append({**operation, "status": "applied"})
+            elif action == "copy_openclaw_skill":
+                source = Path(operation["source"])
+                destination = Path(operation["destination"])
+                _copy_openclaw_native_skill(source, destination)
+                applied.append({**operation, "status": "applied"})
+    except Exception as exc:
+        # A mid-install failure must never leave the payload looking installed.
+        # Record what was applied, mark the manifest failed, and return a
+        # nonzero-result so the operator knows the install is incomplete and a
+        # re-run after fixing the blocker will complete the remaining ops.
+        _write_failed_manifest(repo_root, plan, install_root, applied, str(exc))
+        return {
+            "status": "failed",
+            "message": f"install aborted: {exc}",
+            "adapter": plan.get("adapter"),
+            "install_root": str(install_root),
+            "pruned": pruned,
+            "operations": applied,
+        }
 
     manifest = {
         "schema_version": 1,
@@ -524,6 +611,7 @@ def apply_plan(repo_root: Path, plan: dict) -> dict:
             relative: OPENCLAW_NATIVE_SKILL_NAMES[relative]
             for relative in plan.get("native_skill_paths", [])
         },
+        "pruned": pruned,
         "operations": applied,
     }
     manifest_path = install_root / "synapseos-install-manifest.json"
@@ -537,6 +625,7 @@ def apply_plan(repo_root: Path, plan: dict) -> dict:
         "install_root": str(install_root),
         "manifest": str(manifest_path),
         "previous_installation": plan.get("previous_installation"),
+        "pruned": pruned,
         "operations": applied,
     }
 

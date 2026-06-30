@@ -6,7 +6,7 @@ This guide installs SynapseOS as an OpenClaw skill stack and then verifies both 
 
 SynapseOS is a grouped multi-skill stack:
 
-- `xuan-master`: 27-model cognition core
+- `xuan-master`: 28-model cognition core
 - `archon`: calibration, orchestration, actions, and generation layer
 - `prism`: specialist routing layer
 - `init`: setup, installation, and verification layer

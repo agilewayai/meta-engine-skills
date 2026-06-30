@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.8 is the advertised minimum (see init/synapse_cli/prerequisites.py);
+        # 3.12 validates a current interpreter. Skills scripts are stdlib-only.
+        python-version: ["3.8", "3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Compile skills-layer scripts
+        run: |
+          python -m py_compile optimization/scripts/full_audit.py
+          python -m py_compile archon/enabled/scripts/model-selector.py
+          python -m py_compile init/synapse_cli/*.py
+      - name: Run test suite (CLI + content integrity)
+        run: python -m unittest discover -s tests -v

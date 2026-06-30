@@ -19,6 +19,20 @@ def now_utc() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
+def _read_init_state(metadata_dir: Path | None = None) -> dict | None:
+    """Read repo-local init metadata written by `synapse-cli init`, if present.
+
+    Consuming it here makes the state file live instead of write-only. The
+    metadata_dir arg makes the read testable without polluting the repo."""
+    state_path = (metadata_dir or (REPO_ROOT / ".synapseos")) / "state.json"
+    if not state_path.exists():
+        return None
+    try:
+        return json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
 def emit(result: dict, as_json: bool) -> None:
     if as_json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
@@ -37,6 +51,9 @@ def emit(result: dict, as_json: bool) -> None:
     if result.get("previous_installation"):
         previous = result["previous_installation"]
         print(f"previous_installation: {previous.get('status')} update_required={previous.get('update_required')}")
+    if result.get("init"):
+        init = result["init"]
+        print(f"init: synapse-cli {init.get('synapse_cli_version', '?')} initialized {init.get('initialized_at', '?')}")
     if "manifest" in result:
         print(f"manifest: {result['manifest']}")
     for check in result.get("checks", []):
@@ -52,10 +69,7 @@ def emit(result: dict, as_json: bool) -> None:
 
 def command_doctor(args: argparse.Namespace) -> int:
     result = check_prerequisites(REPO_ROOT)
-    if args.install_missing:
-        result["requested_install_missing"] = True
-        result["install_missing_approved"] = bool(args.yes)
-        result["message"] = result["install_missing_hint"]
+    result["init"] = _read_init_state()
     emit(result, args.json)
     return 0 if result["status"] == "pass" else 1
 
@@ -140,8 +154,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     doctor = subcommands.add_parser("doctor", help="check prerequisites, permissions, and known agent hosts")
     doctor.add_argument("--json", action="store_true", help="emit machine-readable JSON")
-    doctor.add_argument("--install-missing", action="store_true", help="request prerequisite installation planning")
-    doctor.add_argument("--yes", action="store_true", help="approve supported remediation actions")
     doctor.set_defaults(func=command_doctor)
 
     init_cmd = subcommands.add_parser("init", help="create or refresh repo-local SynapseOS initialization metadata")

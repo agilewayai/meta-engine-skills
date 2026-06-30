@@ -100,6 +100,4 @@ def check_prerequisites(repo_root: Path) -> dict:
         "missing_optional": missing_optional,
         "installable_missing": installable_missing,
         "hosts": host_results,
-        "install_missing_supported": False,
-        "install_missing_hint": "Automatic prerequisite installation is intentionally not implemented in the local baseline; install missing tools manually, then rerun doctor.",
     }

@@ -1,13 +1,13 @@
 ---
 name: xuan-master
-description: "Xuan Master core entrypoint — the meta-cognition layer and 27-model knowledge kernel. Use when an agent needs the core cognitive models, scene routing, and the foundational reasoning surface of the stack."
+description: "Xuan Master core entrypoint — the meta-cognition layer and 28-model knowledge kernel. Use when an agent needs the core cognitive models, scene routing, and the foundational reasoning surface of the stack."
 version: 0.1.0
 author: Arthur
 ---
 
 # Xuan Master
 
-Xuan Master is the core of the skills stack. It provides the meta-cognition layer, the 27 cognitive models, and the catalog that routes a problem to the right models.
+Xuan Master is the core of the skills stack. It provides the meta-cognition layer, the 28 cognitive models, and the catalog that routes a problem to the right models.
 
 ## Use This Layer When
 
@@ -18,7 +18,7 @@ Xuan Master is the core of the skills stack. It provides the meta-cognition laye
 ## Current Surfaces
 
 - [`00-entry/SKILL.md`](00-entry/SKILL.md): catalog, scene combinations, and model routing
-- `001-layered-architecture/` through `027-ai-native-mindset/`: the 27 model directories
+- `001-layered-architecture/` through `028-trading-memory/`: the 28 model directories
 
 ## Load Pattern
 

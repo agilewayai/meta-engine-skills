@@ -1,6 +1,6 @@
 # SynapseOS
 
-SynapseOS is an agent-agnostic cognitive skills stack for AI coding agents and LLM hosts. It packages 27 reusable reasoning models plus execution, routing, and initialization layers that can be loaded by Codex, Claude Code, Cursor, OpenCode, Gemini, Antigravity, OpenClaw, Hermes, or any host that can read local Markdown context.
+SynapseOS is an agent-agnostic cognitive skills stack for AI coding agents and LLM hosts. It packages 28 reusable reasoning models plus execution, routing, and initialization layers that can be loaded by Codex, Claude Code, Cursor, OpenCode, Gemini, Antigravity, OpenClaw, Hermes, or any host that can read local Markdown context.
 
 The main user contract is simple: load the relevant `SKILL.md` files as context, or install the stack into your agent host with `synapse-cli`.
 

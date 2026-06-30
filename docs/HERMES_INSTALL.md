@@ -6,7 +6,7 @@ This guide installs SynapseOS as a Hermes Agent skills family and then verifies 
 
 SynapseOS is a grouped skills family:
 
-- `xuan-master`: 27-model cognition core
+- `xuan-master`: 28-model cognition core
 - `archon`: calibration, orchestration, actions, and generation layer
 - `prism`: specialist routing layer
 - `init`: setup, installation, and verification layer

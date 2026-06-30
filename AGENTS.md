@@ -1,6 +1,6 @@
 # Meta-Engine: Universal Cognitive Model Toolkit
 
-> **28 cognitive models · 56 scene combinations · Agent-agnostic · ~200KB knowledge base**
+> **28 cognitive models · 46 scene combinations · Agent-agnostic · ~200KB knowledge base**
 
 ## What Is This?
 
@@ -19,7 +19,7 @@ The current canonical layer names are:
 
 In the current repository layout:
 
-- `xuan-master/SKILL.md` is the loadable entrypoint for **Xuan Master**, backed by `xuan-master/00-entry/` plus the `xuan-master/001-*` through `xuan-master/027-*` model directories
+- `xuan-master/SKILL.md` is the loadable entrypoint for **Xuan Master**, backed by `xuan-master/00-entry/` plus the `xuan-master/001-*` through `xuan-master/028-*` model directories
 - `archon/SKILL.md` is the loadable entrypoint for **Archon**, backed by `archon/interview/` and `archon/enabled/`
 - `prism/SKILL.md` is the loadable entrypoint for **Prism**, with future specialist assets accumulating under `prism/domains/`
 - `init/SKILL.md` is the loadable entrypoint for **Init**, backed by the local `./synapse-cli` command and `init/synapse_cli/` implementation package
@@ -56,7 +56,7 @@ In the current repository layout:
 
 ## Model Catalog
 
-### Speculative (Philosophy & Cognition) — 10 models
+### Speculative (Philosophy & Cognition) — 11 models
 > Deep reasoning, worldviews, cognitive biases — the "why" layer
 
 | # | Model | Read |
@@ -71,6 +71,7 @@ In the current repository layout:
 | 016 | Dual Process Theory | [SKILL.md](xuan-master/016-dual-process-theory/SKILL.md) |
 | 019 | Meta-Cognition | [SKILL.md](xuan-master/019-meta-cognition/SKILL.md) |
 | 027 | AI-Native Mindset | [SKILL.md](xuan-master/027-ai-native-mindset/SKILL.md) |
+| 028 | Trading Memory & Reflection | [SKILL.md](xuan-master/028-trading-memory/SKILL.md) |
 
 ### Method (Execution & Process) — 10 models
 > Structured operations, workflows, frameworks — the "how" layer
@@ -121,7 +122,7 @@ In the current repository layout:
 | Code Quality Improvement | 011 + 007 + 005 + 010 |
 | Career/Growth Planning | 026 + 019 + 011 + 021 |
 
-*See `xuan-master/00-entry/SKILL.md` for all 53 scene combinations.*
+*See `xuan-master/00-entry/SKILL.md` for all 46 scene combinations.*
 
 ## System Layers
 
@@ -130,11 +131,11 @@ Application Layer    → Specific problems → specific outputs
 Init Layer           → Prerequisites → metadata → host install → verification
 Prism Layer          → Domain routing → specialized mapping → deeper expert work
 Archon Layer         → Calibration → orchestration → actions → generation → synthesis
-Xuan Master Core     → 27 deep cognitive models (10 Speculative / 10 Method / 7 System)
+Xuan Master Core     → 28 deep cognitive models (11 Speculative / 10 Method / 7 System)
 Optimization Loop    → Audit → recovery → self-improvement across all layers
 ```
 
-- **Xuan Master Core**: [`xuan-master/SKILL.md`](xuan-master/SKILL.md) backed by [`xuan-master/00-entry/SKILL.md`](xuan-master/00-entry/SKILL.md) plus the `xuan-master/001-*` through `xuan-master/027-*` model directories
+- **Xuan Master Core**: [`xuan-master/SKILL.md`](xuan-master/SKILL.md) backed by [`xuan-master/00-entry/SKILL.md`](xuan-master/00-entry/SKILL.md) plus the `xuan-master/001-*` through `xuan-master/028-*` model directories
 - **Archon Layer**: [`archon/SKILL.md`](archon/SKILL.md) backed by [`archon/interview/SKILL.md`](archon/interview/SKILL.md) and [`archon/enabled/SKILL.md`](archon/enabled/SKILL.md)
 - **Prism Layer**: [`prism/SKILL.md`](prism/SKILL.md) — specialist routing and specialization guidance
 - **Init Layer**: [`init/SKILL.md`](init/SKILL.md) and [`synapse-cli`](synapse-cli) — local setup and host installation
@@ -148,12 +149,13 @@ meta-engine/
 ├── xuan-master/                  ← Xuan Master layer entrypoint
 │   ├── SKILL.md
 │   ├── 00-entry/
-│   │   └── SKILL.md             ← Xuan Master core catalog + 53 scene combos
+│   │   └── SKILL.md             ← Xuan Master core catalog + 46 scene combos
 │   ├── 001-layered-architecture/
 │   │   └── SKILL.md             ← Model content
 │   ├── 002-flow-model/
 │   ├── ...
-│   └── 027-ai-native-mindset/SKILL.md
+│   ├── 027-ai-native-mindset/SKILL.md
+│   └── 028-trading-memory/SKILL.md
 ├── archon/                       ← Archon layer entrypoint
 │   ├── SKILL.md
 │   ├── interview/
@@ -186,4 +188,4 @@ meta-engine/
 
 ---
 
-*Version: 4.6.1 · Author: Arthur · License: Apache-2.0*
+*Version: 4.7.0 · Author: Arthur · License: Apache-2.0*

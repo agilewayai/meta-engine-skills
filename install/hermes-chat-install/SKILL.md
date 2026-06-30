@@ -15,7 +15,7 @@ This skill installs the SynapseOS skills family into Hermes Agent.
 
 ## What It Installs
 
-- `xuan-master`: 27-model cognition core
+- `xuan-master`: 28-model cognition core
 - `archon`: calibration, orchestration, actions, and generation layer
 - `prism`: specialist routing layer
 - `init`: setup, installation, and verification layer

@@ -17,6 +17,7 @@ yes="${SYNAPSEOS_YES:-0}"
 dry_run="${SYNAPSEOS_DRY_RUN:-0}"
 skip_doctor="${SYNAPSEOS_SKIP_DOCTOR:-0}"
 verbose="${SYNAPSEOS_VERBOSE:-0}"
+require_sha="${SYNAPSEOS_REQUIRE_SHA:-}"
 
 usage() {
     cat <<'EOF'
@@ -39,11 +40,13 @@ Options:
   --bin-dir <path>     Directory for the synapse-cli launcher. Default: ~/.local/bin.
   --skip-doctor        Skip the post-install doctor check.
   --verbose            Show full doctor JSON and command details.
+  --require-sha <sha>  Fail unless the checked-out commit matches this SHA (prefix match).
   -h, --help           Show this help.
 
 Environment variables mirror the option names:
   SYNAPSEOS_AGENT, SYNAPSEOS_TARGET, SYNAPSEOS_YES, SYNAPSEOS_REPO,
-  SYNAPSEOS_REF, SYNAPSEOS_INSTALL_DIR, SYNAPSEOS_BIN_DIR, SYNAPSEOS_VERBOSE.
+  SYNAPSEOS_REF, SYNAPSEOS_INSTALL_DIR, SYNAPSEOS_BIN_DIR, SYNAPSEOS_VERBOSE,
+  SYNAPSEOS_REQUIRE_SHA.
 EOF
 }
 
@@ -143,6 +146,11 @@ while [ "$#" -gt 0 ]; do
             verbose="1"
             shift
             ;;
+        --require-sha)
+            need_arg "$@"
+            require_sha="$2"
+            shift 2
+            ;;
         -h|--help)
             usage
             exit 0
@@ -190,6 +198,18 @@ else
         git -C "$install_dir" fetch --quiet --depth 1 origin "$ref" >/dev/null 2>&1 || true
         git -C "$install_dir" checkout --quiet --detach FETCH_HEAD >/dev/null 2>&1 || git -C "$install_dir" checkout --quiet "$ref" >/dev/null
     fi
+fi
+
+if [ -n "$require_sha" ]; then
+    actual_sha=$(git -C "$install_dir" rev-parse HEAD 2>/dev/null) || die "could not resolve checkout SHA in $install_dir"
+    case "$actual_sha" in
+        "$require_sha"*)
+            log "Verified checkout SHA: $actual_sha"
+            ;;
+        *)
+            die "checkout SHA $actual_sha does not match required --require-sha $require_sha"
+            ;;
+    esac
 fi
 
 [ -x "$install_dir/synapse-cli" ] || die "synapse-cli was not found in $install_dir"
@@ -401,10 +421,13 @@ show_json_if_verbose() {
     fi
 }
 
+TMP_DIR=$(mktemp -d 2>/dev/null) || die "could not create temp directory"
+trap 'rm -rf "$TMP_DIR"' EXIT INT TERM
+
 doctor_status="skipped"
 if [ "$skip_doctor" != "1" ]; then
-    doctor_out="${TMPDIR:-/tmp}/synapseos-doctor-$$.json"
-    doctor_err="${TMPDIR:-/tmp}/synapseos-doctor-$$.err"
+    doctor_out="$TMP_DIR/doctor.json"
+    doctor_err="$TMP_DIR/doctor.err"
 
     log "Checking readiness"
     if "$launcher" doctor --json >"$doctor_out" 2>"$doctor_err"; then
@@ -455,7 +478,7 @@ if [ -n "$agent" ]; then
     fi
 
     log "Planning skills install for $agent_name"
-    plan_out="${TMPDIR:-/tmp}/synapseos-plan-$$.json"
+    plan_out="$TMP_DIR/plan.json"
     if run_install_plan >"$plan_out"; then
         plan_status="pass"
     else
@@ -476,7 +499,7 @@ if [ -n "$agent" ]; then
     rm -f "$plan_out"
 
     log "Applying skills install for $agent_name"
-    apply_out="${TMPDIR:-/tmp}/synapseos-apply-$$.json"
+    apply_out="$TMP_DIR/apply.json"
     if run_install_apply >"$apply_out"; then
         apply_status="pass"
     else
@@ -491,7 +514,7 @@ if [ -n "$agent" ]; then
     rm -f "$apply_out"
 
     log "Verifying skills install for $agent_name"
-    verify_out="${TMPDIR:-/tmp}/synapseos-verify-$$.json"
+    verify_out="$TMP_DIR/verify.json"
     if run_verify >"$verify_out"; then
         verify_status="pass"
     else

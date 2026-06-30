@@ -3,23 +3,33 @@
 Xuan-Master Full Family Audit Script
 
 Usage:
-    python3 full_audit.py [--verbose] [--summary-only]
+    python3 full_audit.py [--verbose] [--summary-only] [--skills-dir <path>]
 
-Scans all 27 models and produces a report with:
+Scans the Xuan Master model directories and produces a report with:
     - Frontmatter integrity
     - Section completeness (7 standard sections)
     - Content quality (blockquotes, reflection, cross-model refs)
     - Size distribution
     - Priority findings (P0/P1/P2/P3)
 
+By default the audit scans the bundled repo at <repo>/xuan-master. Point it at
+another checkout (for example an installed Hermes layout) with --skills-dir.
+
 Run this before and after any optimization session.
 """
 
-import os, re, sys
+import json, os, re, sys
 
-SKILLS_DIR = os.path.expanduser("~/.hermes/skills/cognition")
+# Repo layout: this script lives in <repo>/optimization/scripts/, so the
+# canonical model family is two levels up under xuan-master/.
+_DEFAULT_SKILLS_DIR = os.path.normpath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "xuan-master")
+)
+SKILLS_DIR = os.environ.get("SYNAPSEOS_XUAN_MASTER_DIR") or _DEFAULT_SKILLS_DIR
+
 VERBOSE = "--verbose" in sys.argv
 SUMMARY_ONLY = "--summary-only" in sys.argv
+JSON = "--json" in sys.argv
 
 # Standard sections that every model should have
 STANDARD_SECTIONS = [
@@ -32,6 +42,36 @@ STANDARD_SECTIONS = [
     "实战练习",
 ]
 
+# Numbered model directories look like 001-layered-architecture, 028-trading-memory.
+# 00-entry is the catalog, not a model, so it is excluded.
+MODEL_DIR_RE = re.compile(r"^(\d{3})-")
+
+
+def _parse_skills_dir_arg(argv):
+    """Pull --skills-dir <path> out of argv so it is not mistaken for a flag."""
+    out = []
+    i = 0
+    chosen = None
+    while i < len(argv):
+        token = argv[i]
+        if token == "--skills-dir":
+            if i + 1 < len(argv):
+                chosen = argv[i + 1]
+                i += 2
+                continue
+            else:
+                i += 1
+                continue
+        out.append(token)
+        i += 1
+    return chosen, out
+
+
+SKILLS_DIR_OVERRIDE, _remaining = _parse_skills_dir_arg(sys.argv)
+if SKILLS_DIR_OVERRIDE:
+    SKILLS_DIR = os.path.expanduser(SKILLS_DIR_OVERRIDE)
+
+
 def get_v(field, fm_text):
     """Extract a YAML field value from frontmatter text."""
     m = re.search(rf'(?m)^{field}:\s*(.+)', fm_text)
@@ -40,10 +80,10 @@ def get_v(field, fm_text):
 
 def scan_model(path):
     """Scan a single SKILL.md and return a dict of metrics."""
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         raw = f.read()
 
-    num_match = re.search(r'-0*(\d+)-', path)
+    num_match = MODEL_DIR_RE.search(os.path.basename(os.path.dirname(path)))
     num = int(num_match.group(1)) if num_match else 0
     lines = raw.count("\n") + 1
     chars = len(raw)
@@ -67,11 +107,12 @@ def scan_model(path):
         if sec == "跨模型关联":
             present_sections[sec] = (sec in body or "与其他" in body)
         elif sec == "核心定义":
-            present_sections[sec] = (sec in body or "定义" in body.split("#")[0] if not body.split("#")[0] else False)
-            # fallback: check if first section after frontmatter is "核心定义" or "定义"
+            # A model satisfies this if its first H2 heading is 核心定义 / 定义.
             first_heading = re.search(r'^##\s+(.+)', body, re.MULTILINE)
-            if first_heading:
-                present_sections[sec] = ("核心定义" in first_heading.group(1) or "定义" in first_heading.group(1))
+            present_sections[sec] = bool(
+                first_heading
+                and ("核心定义" in first_heading.group(1) or "定义" in first_heading.group(1))
+            )
         else:
             present_sections[sec] = sec in body
 
@@ -84,8 +125,8 @@ def scan_model(path):
     same_cat_cross = "同分类" in body
     cross_cat_cross = "跨分类" in body
 
-    # Count cross-model references (mentions of other model numbers)
-    cross_refs = len(set(re.findall(r'(?<!\d)(?:00[1-9]|0[1-9]\d|1[0-9]\d|2[0-7])(?!\d)', body)))
+    # Count cross-model references (mentions of other model numbers 001-028)
+    cross_refs = len(set(re.findall(r'(?<!\d)(?:0[0-2]\d|028)(?!\d)', body)))
 
     return {
         "num": num,
@@ -108,12 +149,26 @@ def scan_model(path):
     }
 
 
+def iter_model_files():
+    """Yield (dir_name, SKILL.md path) for each numbered model directory."""
+    if not os.path.isdir(SKILLS_DIR):
+        print(f"skills dir not found: {SKILLS_DIR}", file=sys.stderr)
+        return
+    for entry in sorted(os.listdir(SKILLS_DIR)):
+        if not MODEL_DIR_RE.match(entry):
+            continue
+        path = os.path.join(SKILLS_DIR, entry, "SKILL.md")
+        if os.path.exists(path):
+            yield entry, path
+
+
 def generate_report(models):
     """Generate a structured audit report."""
     lines = []
     lines.append("=" * 95)
     lines.append("XUAN-MASTER FAMILY AUDIT REPORT")
     lines.append("=" * 95)
+    lines.append(f"Skills dir: {SKILLS_DIR}")
     lines.append(f"Total models: {len(models)}")
     lines.append(f"Total size: {sum(m['chars'] for m in models)/1024:.0f}KB")
     lines.append(f"Average: {sum(m['chars'] for m in models)/len(models)/1024:.1f}KB/model")
@@ -156,39 +211,63 @@ def generate_report(models):
     # 6. Priority findings
     lines.append(f"\n6. PRIORITY FINDINGS")
     for m in sorted(models, key=lambda x: x['chars']):
-        prios = []
-        if m["total_sec"] < 7:
-            prios.append("P0-MISS-SEC")
-        if not m["has_recs"] and "跨模型关联" in m["missing_sec"]:
-            prios.append("P0-ISOLATED")
-        if m["chars"] < 5000:
-            prios.append("P1-TOO-SMALL")
-        if m["chars"] < 8000 and m["blockquotes"] < 3:
-            prios.append("P2-LEAN")
-        if not m["has_reflection"]:
-            prios.append("P3-NO-REFLECT")
+        prios = _priority_findings(m)
         if prios:
             lines.append(f"   #{m['num']:03d}: {' | '.join(prios)}")
 
     return "\n".join(lines)
 
 
+def _priority_findings(model: dict) -> list[str]:
+    """P0-P3 priority tags for a single model scan result."""
+    prios = []
+    if model["total_sec"] < 7:
+        prios.append("P0-MISS-SEC")
+    if not model["has_recs"] and "跨模型关联" in model["missing_sec"]:
+        prios.append("P0-ISOLATED")
+    if model["chars"] < 5000:
+        prios.append("P1-TOO-SMALL")
+    if model["chars"] < 8000 and model["blockquotes"] < 3:
+        prios.append("P2-LEAN")
+    if not model["has_reflection"]:
+        prios.append("P3-NO-REFLECT")
+    return prios
+
+
+def report_dict(models: list[dict]) -> dict:
+    """Machine-readable audit payload for the optimization -> harness feedback loop.
+
+    Emitted with `--json` so findings can be filed into .aries_harness/references/reviews/
+    and consumed by the self-evolution layer instead of staying as terminal text."""
+    return {
+        "skills_dir": SKILLS_DIR,
+        "total_models": len(models),
+        "total_size_kb": round(sum(m["chars"] for m in models) / 1024, 1),
+        "models": [dict(m) for m in sorted(models, key=lambda m: m["num"])],
+        "priority_findings": [
+            {"num": m["num"], "findings": _priority_findings(m)}
+            for m in sorted(models, key=lambda m: m["chars"])
+            if _priority_findings(m)
+        ],
+    }
+
+
 def main():
     models = []
-    for entry in sorted(os.listdir(SKILLS_DIR)):
-        if not entry.startswith("xuan-master-") or entry in ("xuan-master",) or "optimization" in entry:
-            continue
-        path = os.path.join(SKILLS_DIR, entry, "SKILL.md")
-        if not os.path.exists(path):
-            continue
+    for _entry, path in iter_model_files():
         try:
-            m = scan_model(path)
-            models.append(m)
+            models.append(scan_model(path))
         except Exception as e:
             if VERBOSE:
-                print(f"Error scanning {entry}: {e}", file=sys.stderr)
+                print(f"Error scanning {path}: {e}", file=sys.stderr)
 
-    if SUMMARY_ONLY:
+    if not models:
+        print(f"No model SKILL.md files found under {SKILLS_DIR}", file=sys.stderr)
+        sys.exit(1)
+
+    if JSON:
+        print(json.dumps(report_dict(models), ensure_ascii=False, indent=2))
+    elif SUMMARY_ONLY:
         # Compact one-line per model
         print(f"{'#':>3} {'KB':>5} {'Sec':>3} {'Ins':>3} {'Rec':<4} {'Ref':<4} {'Cross':>2} {'Ver':<6} {'Cat':<5}")
         print("-" * 45)
@@ -206,10 +285,14 @@ def main():
             print("=" * 95)
             for m in sorted(models, key=lambda x: x["num"]):
                 print(f"\n#{m['num']:03d}: {os.path.basename(os.path.dirname(m['path']))}")
-                print(f"   FM: {'✅' if m['has_fm'] else '❌'}, Fields: {'✅' if m['fm_fields_ok'] else f'⚠️ {m[\"missing_fm\"]}'}")
+                fm_state = "✅" if m['has_fm'] else "❌"
+                fields_state = "✅" if m['fm_fields_ok'] else f"⚠️ {m['missing_fm']}"
+                print(f"   FM: {fm_state}, Fields: {fields_state}")
                 print(f"   Size: {m['chars']/1024:.1f}KB / {m['lines']}L")
                 print(f"   Sections: {m['total_sec']}/7 — missing: {m['missing_sec'] or 'none'}")
-                print(f"   Quality: {'Recs' if m['has_recs'] else 'No Recs'} | {'Reflection' if m['has_reflection'] else 'No Reflect'} | {m['blockquotes']} insights | {m['cross_refs']} cross-refs")
+                recs = "Recs" if m['has_recs'] else "No Recs"
+                refl = "Reflection" if m['has_reflection'] else "No Reflect"
+                print(f"   Quality: {recs} | {refl} | {m['blockquotes']} insights | {m['cross_refs']} cross-refs")
 
 
 if __name__ == "__main__":
